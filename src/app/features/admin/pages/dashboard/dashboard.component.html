@@ -7,6 +7,10 @@
   </div>
 
   <div class="dash-filtros">
+    <button type="button" class="btn btn-outline-success"
+      [disabled]="!puedeExportar() || exportando()" (click)="descargarPdf()">
+      {{ exportando() ? 'Generando PDF…' : 'Descargar PDF' }}
+    </button>
     <div class="presets">
       @for (p of presets; track p.id) {
         <button type="button" class="preset-btn" [class.preset-activo]="presetActivo() === p.id"
@@ -30,6 +34,10 @@
     </div>
   </div>
 </div>
+
+@if (errorExportacion()) {
+  <div class="alert-error" role="alert">{{ errorExportacion() }}</div>
+}
 
 @if (errorMessage()) {
   <div class="alert-error">{{ errorMessage() }}</div>

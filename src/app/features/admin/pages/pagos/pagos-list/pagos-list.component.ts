@@ -1,6 +1,7 @@
 // RUTA src\app\features\admin\pages\pagos\pagos-list\pagos-list.component.ts
 
 import { Component, OnInit, signal, computed } from '@angular/core';
+import { exportarExcel, fechaReporte } from '../../reportes-admin';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { PagoService } from '../../../../../core/services/pago.service';
 import { Pago, ESTADO_PAGO_ANULADO, ESTADO_PAGO_PENDIENTE, ESTADO_PAGO_APROBADO } from '../../../../../core/models/pago.model';
@@ -19,6 +20,8 @@ export class PagosListComponent implements OnInit {
   filtroMetodo = signal('');
   filtroEstado = signal('');
 
+  exportando = signal(false);
+  errorExportacion = signal('');
   isLoading = signal(true);
   errorMessage = signal<string | null>(null);
 
@@ -53,6 +56,45 @@ export class PagosListComponent implements OnInit {
       return coincideTexto && coincideMetodo && coincideEstado;
     });
   });
+
+  async descargarExcel(): Promise<void> {
+    const resultados = this.pagosFiltrados();
+    if (this.isLoading() || this.exportando() || !resultados.length) return;
+
+    this.exportando.set(true);
+    this.errorExportacion.set('');
+    try {
+      const aprobados = resultados.filter(pago => pago.estado === ESTADO_PAGO_APROBADO);
+      await exportarExcel('Pagos', [
+        { titulo: 'N.º operación', ancho: 22 },
+        { titulo: 'N.º reserva', ancho: 14 },
+        { titulo: 'Cliente', ancho: 32 },
+        { titulo: 'Espacio', ancho: 28 },
+        { titulo: 'Método', ancho: 22 },
+        { titulo: 'Estado', ancho: 18 },
+        { titulo: 'Fecha de pago', ancho: 22 },
+        { titulo: 'Monto (S/)', ancho: 16, formato: '#,##0.00' }
+      ], resultados.map(p => [
+        p.nroOperacion ?? '',
+        p.reserva?.idReserva ?? '',
+        [p.reserva?.usuario?.nombres, p.reserva?.usuario?.apellidos].filter(Boolean).join(' '),
+        p.reserva?.espacio?.nombre ?? '',
+        p.metodoPago?.nombre ?? '',
+        this.etiquetaEstado(p.estado),
+        fechaReporte(p.fechaPago, 'dd/MM/yyyy HH:mm'),
+        p.monto ?? ''
+      ]), [
+        ['Pagos incluidos', resultados.length],
+        ['Pagos aprobados', aprobados.length],
+        ['Total aprobado (S/)', aprobados.reduce((total, p) => total + (p.monto ?? 0), 0)]
+      ]);
+    } catch (error) {
+      console.error('Error al exportar pagos:', error);
+      this.errorExportacion.set('No se pudo generar el Excel. Intenta nuevamente.');
+    } finally {
+      this.exportando.set(false);
+    }
+  }
 
   constructor(private pagoService: PagoService) {}
 

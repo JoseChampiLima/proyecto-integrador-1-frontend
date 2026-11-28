@@ -1,6 +1,7 @@
 // RUTA src\app\features\admin\pages\reservas\reservas-list\reservas-list.component.ts
 
 import { Component, OnInit, signal, computed } from '@angular/core';
+import { exportarExcel, fechaReporte } from '../../reportes-admin';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { ReservaService } from '../../../../../core/services/reserva.service';
 import { PagoService } from '../../../../../core/services/pago.service';
@@ -25,6 +26,8 @@ export class ReservasListComponent implements OnInit {
   filtroEstado = signal('');
   filtroFecha = signal('');
 
+  exportando = signal(false);
+  errorExportacion = signal('');
   isLoading = signal(true);
   errorMessage = signal<string | null>(null);
 
@@ -75,6 +78,48 @@ export class ReservasListComponent implements OnInit {
         )
       );
   });
+
+  async descargarExcel(): Promise<void> {
+    const resultados = this.reservasFiltradas();
+    if (this.isLoading() || this.exportando() || !resultados.length) return;
+
+    this.exportando.set(true);
+    this.errorExportacion.set('');
+    try {
+      const porEstado = new Map<string, number>();
+      const filas = resultados.map(r => {
+        const estado = this.etiquetaEstado(r.estadoReserva?.nombre);
+        porEstado.set(estado, (porEstado.get(estado) ?? 0) + 1);
+        return [
+          r.idReserva ?? '',
+          [r.usuario?.nombres, r.usuario?.apellidos].filter(Boolean).join(' '),
+          r.espacio?.sede?.nombre ?? '',
+          r.espacio?.nombre ?? '',
+          fechaReporte(r.fechaReserva),
+          this.hora(r.horaInicio),
+          this.hora(r.horaFin),
+          estado,
+          r.precioTotal ?? ''
+        ];
+      });
+      await exportarExcel('Reservas', [
+        { titulo: 'N.º reserva', ancho: 14 },
+        { titulo: 'Cliente', ancho: 32 },
+        { titulo: 'Sede', ancho: 26 },
+        { titulo: 'Espacio', ancho: 28 },
+        { titulo: 'Fecha de uso', ancho: 18 },
+        { titulo: 'Hora de inicio', ancho: 16 },
+        { titulo: 'Hora de fin', ancho: 16 },
+        { titulo: 'Estado', ancho: 18 },
+        { titulo: 'Precio total (S/)', ancho: 19, formato: '#,##0.00' }
+      ], filas, [['Reservas incluidas', resultados.length], ...porEstado]);
+    } catch (error) {
+      console.error('Error al exportar reservas:', error);
+      this.errorExportacion.set('No se pudo generar el Excel. Intenta nuevamente.');
+    } finally {
+      this.exportando.set(false);
+    }
+  }
 
   constructor(
     private reservaService: ReservaService,

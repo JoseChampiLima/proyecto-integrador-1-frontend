@@ -5,6 +5,11 @@
     <h2 class="mantenimiento-title">Pagos</h2>
     <p class="mantenimiento-subtitle">Consulta los pagos de las reservas y anula los que correspondan.</p>
   </div>
+  <button type="button" class="btn btn-outline-success"
+    [disabled]="isLoading() || exportando() || !pagosFiltrados().length"
+    (click)="descargarExcel()">
+    {{ exportando() ? 'Generando Excel…' : 'Exportar Excel' }}
+  </button>
 </div>
 
 <div class="filtros-wrapper">
@@ -30,6 +35,10 @@
     }
   </select>
 </div>
+
+@if (errorExportacion()) {
+  <div class="alert-error" role="alert">{{ errorExportacion() }}</div>
+}
 
 @if (errorMessage()) {
   <div class="alert-error">{{ errorMessage() }}</div>

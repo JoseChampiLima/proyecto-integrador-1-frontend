@@ -1,6 +1,8 @@
 // RUTA src\app\features\admin\pages\dashboard\dashboard.component.ts
 
-import { Component, OnInit, signal, computed } from '@angular/core';
+import { Component, OnDestroy, OnInit, signal, computed } from '@angular/core';
+import { Subscription } from 'rxjs';
+import { exportarDashboardPdf } from '../reportes-admin';
 import { CurrencyPipe, DecimalPipe } from '@angular/common';
 import { DashboardService } from '../../../../core/services/dashboard.service';
 import { Dashboard } from '../../../../core/models/dashboard.model';
@@ -16,7 +18,12 @@ const PALETA = ['#0d5c3a', '#d4af37', '#2f8f83', '#c53030', '#6b7d74', '#3b6ea5'
   templateUrl: './dashboard.component.html',
   styleUrl: './dashboard.component.css'
 })
-export class DashboardComponent implements OnInit {
+export class DashboardComponent implements OnInit, OnDestroy {
+  private solicitud?: Subscription;
+  exportando = signal(false);
+  errorExportacion = signal('');
+  puedeExportar = computed(() => !!this.data() && !this.isLoading() && !this.errorMessage() &&
+    !!this.fechaDesde() && !!this.fechaHasta());
   data = signal<Dashboard | null>(null);
   isLoading = signal(true);
   errorMessage = signal<string | null>(null);
@@ -97,19 +104,46 @@ export class DashboardComponent implements OnInit {
     else this.fechaHasta.set(valor);
 
     this.presetActivo.set(null); // rango personalizado
-    if (this.fechaDesde() && this.fechaHasta()) this.cargar();
+    this.cargar();
+  }
+
+  ngOnDestroy(): void {
+    this.solicitud?.unsubscribe();
+  }
+
+  async descargarPdf(): Promise<void> {
+    const data = this.data();
+    if (!data || !this.puedeExportar() || this.exportando()) return;
+
+    this.exportando.set(true);
+    this.errorExportacion.set('');
+    try {
+      await exportarDashboardPdf(data, this.fechaDesde(), this.fechaHasta());
+    } catch (error) {
+      console.error('Error al exportar dashboard:', error);
+      this.errorExportacion.set('No se pudo generar el PDF. Intenta nuevamente.');
+    } finally {
+      this.exportando.set(false);
+    }
   }
 
   cargar(): void {
+    this.solicitud?.unsubscribe();
+    this.errorExportacion.set('');
+    this.errorMessage.set(null);
+    if (!this.fechaDesde() || !this.fechaHasta()) {
+      this.isLoading.set(false);
+      return;
+    }
     if (this.fechaDesde() > this.fechaHasta()) {
+      this.isLoading.set(false);
       this.errorMessage.set('La fecha "desde" no puede ser posterior a la fecha "hasta".');
       return;
     }
 
     this.isLoading.set(true);
-    this.errorMessage.set(null);
 
-    this.dashboardService.obtener(this.fechaDesde(), this.fechaHasta()).subscribe({
+    this.solicitud = this.dashboardService.obtener(this.fechaDesde(), this.fechaHasta()).subscribe({
       next: (data) => this.data.set(data),
       error: (err) => {
         console.error('Error al cargar dashboard:', err);

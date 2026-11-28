@@ -5,6 +5,11 @@
     <h2 class="mantenimiento-title">Reservas</h2>
     <p class="mantenimiento-subtitle">Consulta las reservas de los clientes y cancela las que correspondan.</p>
   </div>
+  <button type="button" class="btn btn-outline-success"
+    [disabled]="isLoading() || exportando() || !reservasFiltradas().length"
+    (click)="descargarExcel()">
+    {{ exportando() ? 'Generando Excel…' : 'Exportar Excel' }}
+  </button>
 </div>
 
 <div class="filtros-wrapper">
@@ -31,6 +36,10 @@
     (change)="filtroFecha.set($any($event.target).value)"
   />
 </div>
+
+@if (errorExportacion()) {
+  <div class="alert-error" role="alert">{{ errorExportacion() }}</div>
+}
 
 @if (errorMessage()) {
   <div class="alert-error">{{ errorMessage() }}</div>

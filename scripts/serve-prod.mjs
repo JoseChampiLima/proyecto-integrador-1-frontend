@@ -46,7 +46,7 @@ const SECURITY_HEADERS = (nonce) => ({
   'Content-Security-Policy':
     "default-src 'self'; script-src 'self'; " +
     `style-src 'self' 'nonce-${nonce}'; ` +
-    "img-src 'self' data: blob:; font-src 'self' data:; " +
+    "img-src 'self' data: blob: http://localhost:8080; font-src 'self' data:; " +
     "connect-src 'self' https://reservas.com http://localhost:8080; " +
     "object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'",
   'X-Content-Type-Options': 'nosniff',

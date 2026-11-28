@@ -2,6 +2,7 @@
 import { Injectable } from '@angular/core';
 import { formatDate } from '@angular/common';
 import { jsPDF } from 'jspdf';
+import { cargarLogoPdf, encabezadoPdf, piePdf, VERDE_PDF, VERDE_CLARO_PDF } from './formato-pdf';
 import { Pago } from '../models/pago.model';
 
 import { PerfilResponse } from '../interfaces/perfil-response.interface';
@@ -10,9 +11,8 @@ import { PerfilResponse } from '../interfaces/perfil-response.interface';
 })
 export class ComprobantePagoService {
 
-  private readonly verde = '#083D29';
-  private readonly verdeClaro = '#E8F3EC';
-  private readonly dorado = '#D4AF37';
+  private readonly verde = VERDE_PDF;
+  private readonly verdeClaro = VERDE_CLARO_PDF;
   private readonly gris = '#52635B';
 
   async generar(pago: Pago, cliente?: PerfilResponse): Promise<void> {
@@ -27,7 +27,6 @@ export class ComprobantePagoService {
       format: 'a4'
     });
 
-    const ancho = 210;
     const usuario = pago.reserva.usuario ?? cliente;
 
     const anio = pago.fechaPago
@@ -46,25 +45,8 @@ export class ComprobantePagoService {
     // ENCABEZADO INSTITUCIONAL
     // ==========================================
 
-    doc.setFillColor(this.verde);
-    doc.rect(0, 0, ancho, 34, 'F');
-
-    // Logo original del proyecto
-    const logo = await this.cargarLogo('assets/icons/logo.svg');
-    doc.addImage(logo, 'PNG', 35, 5, 24, 24);
-
-    doc.setTextColor('#FFFFFF');
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(25);
-    doc.text('LAWN TENNIS', 65, 15);
-
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(11);
-    doc.text('C L U B   D E P O R T I V O', 66, 23);
-
-    // Línea dorada
-    doc.setFillColor(this.dorado);
-    doc.rect(0, 34, ancho, 1.5, 'F');
+    const logo = await cargarLogoPdf('assets/icons/logo.svg');
+    encabezadoPdf(doc, logo);
 
     // ==========================================
     // TÍTULO Y NÚMERO DEL COMPROBANTE
@@ -205,21 +187,7 @@ export class ComprobantePagoService {
     // PIE DE PÁGINA
     // ==========================================
 
-    doc.setDrawColor(this.dorado);
-    doc.setLineWidth(0.5);
-    doc.line(12, 282, 198, 282);
-
-    doc.setFillColor(this.verde);
-    doc.rect(0, 285, ancho, 12, 'F');
-
-    doc.setTextColor('#FFFFFF');
-    doc.setFontSize(10);
-    doc.setFont('helvetica', 'bold');
-
-    doc.text(
-      'LAWN TENNIS  ·  SISTEMA DE RESERVAS',
-      105, 292, { align: 'center' }
-    );
+    piePdf(doc);
 
     // Descargar archivo PDF
     doc.save(`Comprobante-${numeroComprobante}.pdf`);
@@ -299,41 +267,5 @@ export class ComprobantePagoService {
       incluirHora ? 'dd/MM/yyyy HH:mm' : 'dd/MM/yyyy',
       'en-US'
     );
-  }
-
-  // ==========================================
-  // CONVERTIR LOGO SVG A PNG
-  // ==========================================
-
-  private cargarLogo(ruta: string): Promise<string> {
-
-    return new Promise((resolve, reject) => {
-
-      const imagen = new Image();
-
-      imagen.onload = () => {
-
-        const canvas = document.createElement('canvas');
-        canvas.width = 300;
-        canvas.height = 300;
-
-        const contexto = canvas.getContext('2d');
-
-        if (!contexto) {
-          reject(new Error('No se pudo procesar el logo.'));
-          return;
-        }
-
-        contexto.drawImage(imagen, 0, 0, 300, 300);
-
-        resolve(canvas.toDataURL('image/png'));
-      };
-
-      imagen.onerror = () => {
-        reject(new Error('No se pudo cargar el logo.'));
-      };
-
-      imagen.src = ruta;
-    });
   }
 }
