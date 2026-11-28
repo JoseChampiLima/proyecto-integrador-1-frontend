@@ -6,7 +6,11 @@ import { catchError, of, switchMap, throwError } from 'rxjs';
 import { PagoService } from '../../../../core/services/pago.service';
 import { UsuarioService } from '../../../../core/services/usuario.service';
 import { Pago, ESTADO_PAGO_ANULADO } from '../../../../core/models/pago.model';
+import { ComprobantePagoService } from
+  '../../../../core/services/comprobante-pago.service';
 
+import { PerfilResponse } from
+  '../../../../core/interfaces/perfil-response.interface';
 @Component({
   selector: 'app-mis-pagos',
   standalone: true,
@@ -18,7 +22,9 @@ export class MisPagosComponent implements OnInit {
   pagos = signal<Pago[]>([]);
   cargando = signal(true);
   error = signal('');
+  cliente = signal<PerfilResponse | undefined>(undefined);
 
+  descargando = signal<number | null>(null);
   filtroEstado = signal('');
 
   // Opciones del filtro: salen de los propios pagos del cliente
@@ -42,39 +48,52 @@ export class MisPagosComponent implements OnInit {
   });
 
   constructor(
-    private pagoService: PagoService,
-    private usuarioService: UsuarioService
-  ) {}
+  private pagoService: PagoService,
+  private usuarioService: UsuarioService,
+  private comprobantePagoService: ComprobantePagoService
+) {}
 
   ngOnInit(): void {
     this.cargarPagos();
   }
 
   cargarPagos(): void {
-    this.cargando.set(true);
-    this.error.set('');
 
-    this.usuarioService.obtenerMiPerfil().pipe(
-      switchMap(perfil =>
-        this.pagoService.listarPorUsuario(perfil.idUsuario).pipe(
-          // El backend responde 404 cuando el usuario aún no tiene pagos: no es un error para el cliente
+  this.cargando.set(true);
+  this.error.set('');
+
+  this.usuarioService.obtenerMiPerfil().pipe(
+
+    switchMap(perfil => {
+
+      this.cliente.set(perfil);
+
+      return this.pagoService
+        .listarPorUsuario(perfil.idUsuario)
+        .pipe(
           catchError((err: HttpErrorResponse) =>
-            err.status === 404 ? of([] as Pago[]) : throwError(() => err)
+            err.status === 404
+              ? of([] as Pago[])
+              : throwError(() => err)
           )
-        )
-      )
-    ).subscribe({
-      next: (pagos) => {
-        this.pagos.set(pagos);
-        this.cargando.set(false);
-      },
-      error: (err) => {
-        console.error('Error al cargar los pagos:', err);
-        this.error.set('No se pudieron cargar tus pagos.');
-        this.cargando.set(false);
-      }
-    });
-  }
+        );
+    })
+
+  ).subscribe({
+
+    next: (pagos) => {
+      this.pagos.set(pagos);
+      this.cargando.set(false);
+    },
+
+    error: (err) => {
+      console.error('Error al cargar los pagos:', err);
+      this.error.set('No se pudieron cargar tus pagos.');
+      this.cargando.set(false);
+    }
+
+  });
+}
 
   etiquetaEstado(estado?: string): string {
     if (!estado) return '—';
@@ -89,4 +108,34 @@ export class MisPagosComponent implements OnInit {
       default: return '';
     }
   }
+  async descargarComprobante(pago: Pago): Promise<void> {
+
+  if (
+    pago.estado !== 'APROBADO' ||
+    !pago.idPago ||
+    this.descargando() !== null
+  ) {
+    return;
+  }
+
+  this.descargando.set(pago.idPago);
+
+  try {
+
+    await this.comprobantePagoService.generar(
+      pago,
+      this.cliente()
+    );
+
+  } catch (error) {
+
+    console.error('Error al generar comprobante:', error);
+    alert('No se pudo generar el comprobante de pago.');
+
+  } finally {
+
+    this.descargando.set(null);
+
+  }
+}
 }

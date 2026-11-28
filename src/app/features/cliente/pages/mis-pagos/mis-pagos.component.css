@@ -1,0 +1,48 @@
+.comprobante-acciones {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid #e2e8e4;
+}
+
+.comprobante-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.comprobante-info strong {
+  color: #0d5c3a;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.comprobante-info small {
+  color: #81968c;
+  font-size: 11px;
+}
+
+.btn-comprobante {
+  background: #0d5c3a;
+  color: white;
+  border: none;
+  border-radius: 8px;
+  padding: 10px 18px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.btn-comprobante:hover:not(:disabled) {
+  background: #073a24;
+}
+
+.btn-comprobante:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}

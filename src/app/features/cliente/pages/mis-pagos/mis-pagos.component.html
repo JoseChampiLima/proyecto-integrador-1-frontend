@@ -86,7 +86,32 @@
                 <strong>{{ pago.reserva.fechaReserva | date: 'dd/MM/yyyy' }}</strong>
               </div>
             </div>
+            @if (pago.estado === 'APROBADO') {
 
+  <div class="comprobante-acciones">
+
+    <div class="comprobante-info">
+      <strong>Comprobante disponible</strong>
+      <small>Pago validado por administración</small>
+    </div>
+
+    <button
+      type="button"
+      class="btn-comprobante"
+      [disabled]="descargando() !== null"
+      (click)="descargarComprobante(pago)">
+
+      @if (descargando() === pago.idPago) {
+        Generando PDF...
+      } @else {
+        Descargar PDF
+      }
+
+    </button>
+
+  </div>
+
+}
           </article>
         } @empty {
           <p class="cliente-estado">No hay pagos con ese estado.</p>
